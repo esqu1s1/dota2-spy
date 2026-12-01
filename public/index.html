@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Шпион: Лавка Dota 2</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --card: #131822;
+      --card-2: #1b2230;
+      --gold: #d99b26;
+      --red: #e04f3e;
+      --green: #22c55e;
+      --blue: #3b82f6;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #283244;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: radial-gradient(circle at top, #182030, var(--bg) 70%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+    .app { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+    }
+    .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, #b91c1c, #7f1d1d);
+      border: 1px solid #ef4444;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 1.2rem; color: #fca5a5;
+    }
+    .title { font-size: 1.1rem; font-weight: 800; color: var(--gold); }
+    .subtitle { font-size: 0.8rem; color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 11px; border-radius: 999px;
+      background: var(--card-2); border: 1px solid var(--border);
+      font-size: 0.78rem; font-weight: 600;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    label {
+      display: block; font-size: 0.76rem; font-weight: 700;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 6px;
+    }
+    input, select {
+      width: 100%; background: #0d1118; border: 1.5px solid var(--border);
+      color: var(--text); padding: 12px 14px; border-radius: 12px; font-size: 1rem;
+    }
+    .btn {
+      width: 100%; border: none; border-radius: 12px; padding: 13px 16px;
+      font-size: 1rem; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-gold { background: var(--gold); color: #140e02; }
+    .btn-blue { background: var(--blue); color: #fff; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-green { background: var(--green); color: #051b0c; }
+    .btn-ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .divider { text-align: center; font-size: 0.78rem; color: var(--muted); margin: 14px 0; text-transform: uppercase; }
+    .join-row { display: flex; gap: 8px; }
+    .join-row input { text-transform: uppercase; font-weight: 800; letter-spacing: 2px; text-align: center; }
+    .join-row .btn { width: auto; padding: 0 20px; }
+    .room-code-box {
+      background: var(--card-2); border: 1px dashed var(--gold);
+      border-radius: 12px; padding: 12px; text-align: center; margin-bottom: 14px; cursor: pointer;
+    }
+    .room-code { font-size: 1.9rem; font-weight: 900; letter-spacing: 5px; color: var(--gold); }
+    .player-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+    .player-item {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--card-2); padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border);
+    }
+    .badge {
+      font-size: 0.75rem; padding: 3px 8px; border-radius: 6px;
+      background: rgba(217, 155, 38, 0.15); color: var(--gold); font-weight: 700;
+    }
+    .role-card {
+      text-align: center; padding: 18px; border-radius: 14px;
+      background: var(--card-2); border: 1px solid var(--border); margin: 10px 0;
+    }
+    .role-spy { font-size: 1.7rem; font-weight: 900; color: #ff6b5b; margin: 6px 0; }
+    .role-item { font-size: 1.55rem; font-weight: 900; color: var(--gold); margin: 6px 0; }
+    .hint { font-size: 0.88rem; color: var(--muted); line-height: 1.45; }
+    .timer { font-size: 2.3rem; font-weight: 900; text-align: center; margin: 6px 0; }
+    .items-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 210px; overflow-y: auto; }
+    .chip {
+      background: #0d1118; border: 1px solid var(--border); color: var(--text);
+      padding: 6px 10px; border-radius: 8px; font-size: 0.8rem; cursor: pointer;
+    }
+    .chip.crossed { opacity: 0.35; text-decoration: line-through; }
+    .vote-btn {
+      width: 100%; justify-content: space-between; margin-bottom: 8px;
+      background: var(--card-2); color: var(--text); border: 1.5px solid var(--border);
+    }
+    .vote-btn.selected { border-color: var(--gold); background: rgba(217, 155, 38, 0.14); }
+    .error-banner {
+      background: rgba(224, 79, 62, 0.15); border: 1px solid var(--red);
+      color: #fca5a5; padding: 10px 12px; border-radius: 10px; font-size: 0.85rem; margin-bottom: 10px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card header">
+      <div class="brand">
+        <div class="logo">D2</div>
+        <div>
+          <div class="title">ШПИОН: ЛАВКА DOTA 2</div>
+          <div class="subtitle">Собственный сервер комнат</div>
+        </div>
+      </div>
+      <div class="pill">
+        <span class="dot" id="conn-dot"></span>
+        <span id="conn-text">Подключение...</span>
+      </div>
+    </div>
+
+    <div class="card" id="screen-home">
+      <div id="home-error" class="error-banner hidden"></div>
+      <label for="nickname">Ваш никнейм</label>
+      <input id="nickname" type="text" maxlength="18" placeholder="Например: Pudge" />
+      <div style="margin-top: 14px;">
+        <button class="btn btn-gold" onclick="createRoom()">+ Создать комнату</button>
+      </div>
+      <div class="divider">или войти по коду</div>
+      <div class="join-row">
+        <input id="join-code" type="text" maxlength="4" placeholder="КОД" />
+        <button class="btn btn-blue" onclick="joinRoom()">Войти</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="screen-lobby">
+      <div class="room-code-box" onclick="copyCode()">
+        <div class="subtitle">Код комнаты (нажмите, чтобы скопировать)</div>
+        <div class="room-code" id="lobby-code">----</div>
+      </div>
+      <label>Игроки в комнате (<span id="player-count">1</span>)</label>
+      <div class="player-list" id="lobby-players"></div>
+      <div id="host-controls" class="hidden" style="margin-top: 14px;">
+        <label for="round-time">Длительность раунда</label>
+        <select id="round-time" style="margin-bottom: 12px;">
+          <option value="180">3 минуты</option>
+          <option value="240" selected>4 минуты</option>
+          <option value="300">5 минут</option>
+        </select>
+        <button class="btn btn-green" onclick="startRound()">Начать Раунд 1</button>
+      </div>
+      <div id="guest-wait" class="hint hidden" style="text-align:center; margin-top: 12px;">
+        Ожидаем, пока хост запустит игру...
+      </div>
+    </div>
+
+    <div class="card hidden" id="screen-game">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="badge" id="round-badge">РАУНД 1</span>
+        <span class="hint" id="starter-badge"></span>
+      </div>
+      <div class="timer" id="game-timer">04:00</div>
+      <div class="role-card" id="role-box"></div>
+      <div id="spy-panel" class="hidden">
+        <label>Шпаргалка предметов (нажимайте, чтобы вычёркивать)</label>
+        <div class="items-grid" id="spy-items"></div>
+        <div style="margin-top: 12px;">
+          <select id="spy-guess-select" style="margin-bottom: 8px;"></select>
+          <button class="btn btn-red" onclick="
